@@ -112,8 +112,14 @@ class Game
 
         if(Utils.Collision(this.ball, this.paddle) && this.ball.dy > 0)
         {
-            // todo
-            this.ball.dy = -this.ball.dy;
+            let hit = (this.ball.x - (this.paddle.x + this.paddle.w / 2)) / (this.paddle.w / 2);
+            let maxAngle = Math.PI / 3;
+            let angle = hit * maxAngle;
+
+            let speed = Math.hypot(this.ball.dx, this.ball.dy);
+
+            this.ball.dx = speed * Math.sin(angle);
+            this.ball.dy = -Math.abs(speed * Math.cos(angle));
         }
 
         for(let i = this.bricks.length - 1; i >= 0; i--)
