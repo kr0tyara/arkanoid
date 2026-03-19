@@ -98,13 +98,13 @@ class Game
         this.ball.y += this.ball.dy * dt;
 
         if(this.ball.x < 0 && this.ball.dx < 0
-            || this.ball.x > this.canvas.width - this.ball.r && this.ball.dx > 0)
+            || this.ball.x > this.canvas.width - this.ball.d && this.ball.dx > 0)
             this.ball.dx = -this.ball.dx;
 
         if(this.ball.y < 0 && this.ball.dy < 0)
             this.ball.dy = -this.ball.dy;
 
-        if(this.ball.y > this.canvas.height - this.ball.r)
+        if(this.ball.y > this.canvas.height - this.ball.d)
         {
             this.LoseLife();
         }
@@ -132,18 +132,11 @@ class Game
                 this.bricks.splice(i, 1);
                 this.entities.splice(this.entities.indexOf(brick), 1);
 
-                let overlap = 
-                {
-                    l: this.ball.x + this.ball.r - brick.x,
-                    r: brick.x + brick.w - (this.ball.x - this.ball.r),
-                    t: this.ball.y + this.ball.r - brick.y,
-                    b: brick.y + brick.h - (this.ball.y - this.ball.r)
-                };
-
-                if(Math.min(overlap.l, overlap.r) < Math.min(overlap.t, overlap.b))
-                    this.ball.dx = -this.ball.dx;
-                else
+                if(this.ball.y + this.ball.d - this.ball.dy <= brick.y
+                    || this.ball.y - this.ball.dy >= brick.y + brick.h)
                     this.ball.dy = -this.ball.dy;
+                else
+                    this.ball.dx = -this.ball.dx;
 
                 break;
             }
@@ -223,6 +216,7 @@ class Brick extends Entity
         super(_x, _y, BRICK_WIDTH, BRICK_HEIGHT);
     }
 }
+
 class Paddle extends Entity
 {
     constructor()
@@ -272,28 +266,38 @@ class Paddle extends Entity
     {
         _ctx.save();
 
-        this.angle = Utils.LerpRotation(this.angle, this.targetAngle, _dt / 4);
-        this.offset = Utils.Lerp(this.offset, this.targetOffset, _dt / 4);
+            this.angle = Utils.LerpRotation(this.angle, this.targetAngle, _dt / 4);
+            this.offset = Utils.Lerp(this.offset, this.targetOffset, _dt / 4);
 
-        _ctx.translate(this.x + this.w / 2, this.y + this.h / 2 + this.offset);
-        _ctx.rotate(this.angle);
-        
-        _ctx.fillStyle = '#000000';
-        _ctx.fillRect(-this.w / 2, -this.h / 2, this.w, this.h);
+            _ctx.translate(this.x + this.w / 2, this.y + this.h / 2 + this.offset);
+            _ctx.rotate(this.angle);
+            
+            _ctx.fillStyle = '#000000';
+            _ctx.fillRect(-this.w / 2, -this.h / 2, this.w, this.h);
 
         _ctx.restore();
     }
 }
+
 class Ball extends Entity
 {
     constructor()
     {
-        let r = 25;
-        super((game.canvas.width - r) / 2, game.canvas.height - 200, r, r);
+        let d = 25;
+        super((game.canvas.width - d) / 2, game.canvas.height - 200, d, d);
 
         this.dx = 0;
         this.dy = 0;
-        this.r = r;
+        this.d = d;
+    }
+
+    Render(_ctx, _dt)
+    {
+        _ctx.fillStyle = '#000000';
+
+        _ctx.beginPath();
+        _ctx.arc(this.x + this.d / 2, this.y + this.d / 2, this.d / 2, -Math.PI, Math.PI);
+        _ctx.fill();
     }
 }
 
