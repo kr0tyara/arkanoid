@@ -314,7 +314,11 @@ class Brick extends Entity
 
         if(this.type == GAME_CONFIG.BRICK_BONUS && this.toDestroy)
         {
-            let bonusType = Utils.RandomArray([GAME_CONFIG.BONUS_ADD_BALL, GAME_CONFIG.BONUS_LARGE_PADDLE, GAME_CONFIG.BONUS_ADD_HP, GAME_CONFIG.BONUS_SLOW_BALL]);
+            let pool = [GAME_CONFIG.BONUS_ADD_BALL, GAME_CONFIG.BONUS_LARGE_PADDLE, GAME_CONFIG.BONUS_SLOW_BALL];
+            if(game.hp < GAME_CONFIG.INITIAL_HP)
+                pool.push(GAME_CONFIG.BONUS_ADD_HP);
+
+            let bonusType = Utils.RandomArray(pool);
             let bonus = new BonusBrick(this.x, this.y, bonusType);
             game.bonusBricks.push(bonus);
         }
@@ -628,38 +632,30 @@ class SlowBallBonus extends Bonus
         super(GAME_CONFIG.BONUS_SLOW_BALL);
     }
 
-    Enable()
+    SetSpeed(_speed)
     {
-        super.Enable();
-
         for(let i in game.balls)
         {
             let ball = game.balls[i];
             if(ball.main)
             {
-                ball.speed = GAME_CONFIG.BALL_SPEED / 2;
-
-                ball.dx /= 2;
-                ball.dy /= 2;
+                ball.dx = ball.dx / ball.speed * GAME_CONFIG.BALL_SPEED * _speed;
+                ball.dy = ball.dy / ball.speed * GAME_CONFIG.BALL_SPEED * _speed;
+                ball.speed = GAME_CONFIG.BALL_SPEED * _speed;
             }
         }
+    }
+
+    Enable()
+    {
+        super.Enable();
+        this.SetSpeed(1 / 2);
     }
 
     Disable()
     {
         super.Disable();
-
-        for(let i in game.balls)
-        {
-            let ball = game.balls[i];
-
-            if(ball.main)
-            {
-                ball.dx = ball.dx / ball.speed * GAME_CONFIG.BALL_SPEED;
-                ball.dy = ball.dy / ball.speed * GAME_CONFIG.BALL_SPEED;
-                ball.speed = GAME_CONFIG.BALL_SPEED;
-            }
-        }
+        this.SetSpeed(1);
     }
 }
 
