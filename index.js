@@ -125,16 +125,23 @@ class Game
     LoseLife()
     {
         this.hp--;
+        this.balls = [];
+        this.bonusBricks = [];
+
+        for(let i in this.activeBonuses)
+        {
+            let bonus = this.activeBonuses[i];
+            bonus.Disable();
+        }
+        this.activeBonuses = {};
 
         if(this.hp <= 0)
         {
             this.gameOver = true;
             alert('game over!');
-
-            return;
         }
-
-        this.SpawnBall(true);
+        else
+            this.SpawnBall(true);
     }
 
     ActivateBonus(_bonus)
@@ -221,10 +228,13 @@ class Game
         this.ctx.textBaseline = 'middle';
         this.ctx.fillText(`${this.hp}/${GAME_CONFIG.INITIAL_HP}`, 20 + 25 + 5, this.canvas.height - 50);
 
+        let n = 0;
         for(let i in this.activeBonuses)
         {
             let activeBonus = this.activeBonuses[i];
-            this.ctx.drawImage(this.sheet, activeBonus.SpriteOffset() * 50, 150, 50, 50, 100 + i * 25, this.canvas.height - 50 - 15, 25, 25);
+            this.ctx.drawImage(this.sheet, activeBonus.SpriteOffset() * 50, 150, 50, 50, 100 + n * 30, this.canvas.height - 50 - 15, 25, 25);
+
+            n++;
         }
 
         this.lastRender = _t;
