@@ -1,11 +1,12 @@
 const GAME_CONFIG =
 {
     BRICK_WIDTH:    65,
-    BRICK_HEIGHT:   25,
+    BRICK_HEIGHT:   30,
     PADDLE_WIDTH:   125,
     PADDLE_SPEED:   10,
     BALL_DIAMETER:  25,
     BALL_SPEED:     10,
+    MAX_BOUNCE_ANGLE: Math.PI / 6,
     BONUS_SPEED:    7,
     INITIAL_HP:     3,
     
@@ -13,6 +14,7 @@ const GAME_CONFIG =
     [
         `
         
+
         
 
         22222222222
@@ -22,6 +24,7 @@ const GAME_CONFIG =
         11111111111
         11111111111`,
         `
+
 
         1
         11
@@ -37,6 +40,7 @@ const GAME_CONFIG =
 
         `
         
+
 
         11111111111
         11111111111
@@ -69,6 +73,18 @@ const GAME_CONFIG =
     BONUS_SLOW_BALL: 2,
     BONUS_ADD_HP: 3,
     BONUS_BIG_BALL: 4,
+
+    BRICK_COLOR: '#000000',
+    PADDLE_COLOR: '#000000',
+    BALL_COLOR: '#000000',
+    BALL_AUX_COLOR: '#aaaaaa',
+    BRICK_HARD_COLOR: '#ff0000',
+    BRICK_BONUS_COLOR: '#00cc00',
+    BRICK_WALL_COLOR: '#aaaaaa',
+
+    BACKGROUND_COLOR: '#ffffff',
+    UI_BACKGROUND_COLOR: '#000000',
+    UI_TEXT_COLOR: '#ffffff',
 };
 
 var game;
@@ -280,7 +296,7 @@ class Game
 
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         
-        this.ctx.fillStyle = '#ffffff';
+        this.ctx.fillStyle = GAME_CONFIG.BACKGROUND_COLOR;
         this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
         let entities = [...this.balls, this.paddle, ...this.bricks, ...this.bonusBricks];
@@ -288,12 +304,12 @@ class Game
         for(let i in entities)
             entities[i].Render(this.ctx, dt);
 
-        this.ctx.fillStyle = '#000000';
+        this.ctx.fillStyle = GAME_CONFIG.UI_BACKGROUND_COLOR;
         this.ctx.fillRect(0, this.canvas.height - 100, this.canvas.width, 100);
 
-        this.ctx.drawImage(this.sheet, 0, 0, 50, 50, 20, this.canvas.height - 50 - 15, 25, 25);
+        this.ctx.drawImage(this.sheet, 150, 50, 50, 50, 20, this.canvas.height - 50 - 15, 25, 25);
         
-        this.ctx.fillStyle = '#ffffff';
+        this.ctx.fillStyle = GAME_CONFIG.UI_TEXT_COLOR;
         this.ctx.font = 'bold 32px sans-serif';
         this.ctx.textAlign = 'left';
         this.ctx.textBaseline = 'middle';
@@ -303,7 +319,7 @@ class Game
         for(let i in this.activeBonuses)
         {
             let activeBonus = this.activeBonuses[i];
-            this.ctx.drawImage(this.sheet, activeBonus.SpriteOffset() * 50, 150, 50, 50, 100 + n * 30, this.canvas.height - 50 - 15, 25, 25);
+            this.ctx.drawImage(this.sheet, activeBonus.SpriteOffset() * 50, 50, 50, 50, 100 + n * 30, this.canvas.height - 50 - 15, 25, 25);
 
             n++;
         }
@@ -366,7 +382,7 @@ class Entity
 
     Render(_ctx, _dt)
     {
-        _ctx.fillStyle = '#3f3f3f';
+        _ctx.fillStyle = '#9c0000';
         _ctx.fillRect(this.x, this.y, this.w, this.h);
     }
 }
@@ -417,16 +433,16 @@ class Brick extends Entity
 
     Render(_ctx, _dt)
     {
-        let color = '#000000';
+        let color = GAME_CONFIG.BRICK_COLOR;
 
         if(this.hp == 2)
-            color = '#ff0000';
+            color = GAME_CONFIG.BRICK_HARD_COLOR;
 
         if(this.type == GAME_CONFIG.BRICK_BONUS)
-            color = '#ff6600';
+            color = GAME_CONFIG.BRICK_BONUS_COLOR;
 
         if(this.type == GAME_CONFIG.BRICK_WALL)
-            color = '#aaaaaa';
+            color = GAME_CONFIG.BRICK_WALL_COLOR;
 
         _ctx.fillStyle = color;
         _ctx.fillRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2);
@@ -470,11 +486,11 @@ class BonusBrick extends Entity
     {
         let spriteOffset = this.bonus.SpriteOffset();
         
-        _ctx.fillStyle = '#ff6600';
+        _ctx.fillStyle = GAME_CONFIG.BRICK_BONUS_COLOR;
         Utils.RoundRect(_ctx, this.x + 1, this.y + 1, this.w - 2, this.h - 2, 10);
         _ctx.fill();
 
-        _ctx.drawImage(game.sheet, spriteOffset * 50, 100, 50, 50, this.x + (this.w - 20) / 2, this.y + (this.h - 20) / 2, 20, 20);
+        _ctx.drawImage(game.sheet, spriteOffset * 50, 50, 50, 50, this.x + (this.w - 20) / 2, this.y + (this.h - 20) / 2, 20, 20);
     }
 }
 
@@ -533,7 +549,7 @@ class Paddle extends Entity
             _ctx.translate(this.x + this.w / 2, this.y + this.h / 2 + this.offset);
             _ctx.rotate(this.angle);
             
-            _ctx.fillStyle = '#000000';
+            _ctx.fillStyle = GAME_CONFIG.PADDLE_COLOR;
             _ctx.fillRect(-this.w / 2, -this.h / 2, this.w, this.h);
 
         _ctx.restore();
@@ -601,8 +617,7 @@ class Ball extends Entity
         if(Utils.Collision(this, game.paddle) && this.dy > 0)
         {
             let hit = (this.x - (game.paddle.x + game.paddle.w / 2)) / (game.paddle.w / 2);
-            let maxAngle = Math.PI / 3;
-            let angle = hit * maxAngle;
+            let angle = hit * GAME_CONFIG.MAX_BOUNCE_ANGLE;
 
             this.dx = this.speed * Math.sin(angle);
             this.dy = -Math.abs(this.speed * Math.cos(angle));
@@ -637,7 +652,7 @@ class Ball extends Entity
 
     Render(_ctx, _dt)
     {
-        _ctx.fillStyle = this.main ? '#000000' : '#c0c0c0';
+        _ctx.fillStyle = this.main ? GAME_CONFIG.BALL_COLOR : GAME_CONFIG.BALL_AUX_COLOR;
 
         _ctx.beginPath();
         _ctx.arc(this.x + this.d / 2, this.y + this.d / 2, this.d / 2, -Math.PI, Math.PI);
@@ -771,7 +786,7 @@ class BigBallBonus extends Bonus
     constructor()
     {
         super(GAME_CONFIG.BONUS_BIG_BALL);
-        this.maxLifetime = 120;
+        this.maxLifetime = 180;
     }
 
     SetBig(_big)
