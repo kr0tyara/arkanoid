@@ -1,23 +1,36 @@
-const   BRICK_WIDTH   = 65;
-        BRICK_HEIGHT  = 25;
-        PADDLE_WIDTH  = 125;
-        PADDLE_SPEED  = 10;
-        BALL_DIAMETER = 25;
-        BALL_SPEED    = 10;
+const GAME_CONFIG =
+{
+    BRICK_WIDTH:    65,
+    BRICK_HEIGHT:   25,
+    PADDLE_WIDTH:   125,
+    PADDLE_SPEED:   10,
+    BALL_DIAMETER:  25,
+    BALL_SPEED:     10,
+    BONUS_SPEED:    7,
+    INITIAL_HP:     3,
+    
+    LEVELS:
+    [
+        `
+        
+        
 
-const   LEVELS =
-[
-    `
-     
-     
+        22222222222
+        11111111111
+        13111111111
+        11111111311
+        11131111111
+        33333333333`
+    ],
 
-     22222222222
-     11111111111
-     11111111111
-     11111111111
-     11111111111
-     11111111111`
-];
+    BRICK_REGULAR: 1,
+    BRICK_HARD: 2,
+    BRICK_BONUS: 3,
+
+    BONUS_LARGE_PADDLE: 0,
+    BONUS_ADD_BALL: 1,
+    BONUS_SHOOT: 2
+};
 
 var game;
 
@@ -37,24 +50,27 @@ class Game
 
     Init()
     {
+        this.sheet = new Image();
+        this.sheet.src = './sheet.png';
+
         this.LoadLevel();
     }
 
     LoadLevel()
     {
-        this.hp = 3;
+        this.hp = GAME_CONFIG.INITIAL_HP;
         this.gameOver = false;
         
-        this.entities = [];
         this.bricks = [];
+        this.bonusBricks = [];
 
-        this.paddle = new Paddle((this.canvas.width - PADDLE_WIDTH) / 2, this.canvas.height - 200);
+        this.activeBonuses = {};
 
-        this.ball = new Ball(this.paddle.x + (this.paddle.w - BALL_DIAMETER) / 2, this.paddle.y - BALL_DIAMETER, BALL_DIAMETER);
+        this.paddle = new Paddle((this.canvas.width - GAME_CONFIG.PADDLE_WIDTH) / 2, this.canvas.height - 200);
 
-        this.entities.push(this.paddle, this.ball);
+        this.ball = new Ball(this.paddle.x + (this.paddle.w - GAME_CONFIG.BALL_DIAMETER) / 2, this.paddle.y - GAME_CONFIG.BALL_DIAMETER, GAME_CONFIG.BALL_DIAMETER);
 
-        let level = LEVELS[0];
+        let level = GAME_CONFIG.LEVELS[0];
         
         let x = 0;
         let y = 0;
@@ -71,20 +87,23 @@ class Game
                     continue;
 
                 case '1':
-                    type = 1;
+                    type = GAME_CONFIG.BRICK_REGULAR;
                     break;
 
                 case '2':
-                    type = 2;
+                    type = GAME_CONFIG.BRICK_HARD;
+                    break;
+
+                case '3':
+                    type = GAME_CONFIG.BRICK_BONUS;
                     break;
 
                 default:
                     continue;
             }
 
-            let brick = new Brick(x * BRICK_WIDTH, y * BRICK_HEIGHT, type);
+            let brick = new Brick(2 + x * GAME_CONFIG.BRICK_WIDTH, y * GAME_CONFIG.BRICK_HEIGHT, type);
             this.bricks.push(brick);
-            this.entities.push(brick);
 
             x++;
         }
@@ -102,31 +121,55 @@ class Game
             return;
         }
 
-        this.entities.splice(this.entities.indexOf(this.ball), 1);
-
-        this.ball = new Ball(this.paddle.x + (this.paddle.w - BALL_DIAMETER) / 2, this.paddle.y - BALL_DIAMETER, BALL_DIAMETER);
-        this.entities.push(this.ball);
+        this.ball = new Ball(this.paddle.x + (this.paddle.w - GAME_CONFIG.BALL_DIAMETER) / 2, this.paddle.y - GAME_CONFIG.BALL_DIAMETER, GAME_CONFIG.BALL_DIAMETER);
     }
 
-    Render(_t)
+    ActivateBonus(_type)
     {
-        requestAnimationFrame(this.Render.bind(this));
-
-        if(this.gameOver)
+        if(this.activeBonuses[_type])
         {
-            this.lastRender = _t;
+            this.activeBonuses[_type].lifetime = this.activeBonuses[_type].maxLifetime;
             return;
         }
 
-        let dt = (_t - this.lastRender) / (1000 / 60);
-        if(dt > 1)
-            dt = 1;
+        let bonus = null;
+
+        switch(_type)
+        {
+            case GAME_CONFIG.BONUS_LARGE_PADDLE:
+                bonus = new LargePaddleBonus();
+                break;
+        }
+
+        if(bonus != null)
+        {
+            this.activeBonuses[_type] = bonus;
+            bonus.Enable();
+        }
+    }
+
+    Update(dt)
+    {
+        if(this.gameOver)
+            return;
 
         this.paddle.x += this.paddle.dx * dt;
         if(this.paddle.x < 0)
             this.paddle.x = 0;
         if(this.paddle.x > this.canvas.width - this.paddle.w)
             this.paddle.x = this.canvas.width - this.paddle.w;
+
+        for(let i = this.bonusBricks.length - 1; i >= 0; i--)
+        {
+            let bonus = this.bonusBricks[i];
+            bonus.y += bonus.dy;
+            
+            if(Utils.Collision(this.paddle, bonus))
+            {
+                this.ActivateBonus(bonus.type);
+                this.bonusBricks.splice(i, 1);
+            }
+        }
 
         if(!this.ball.launched)
             this.ball.x = this.paddle.x + (this.paddle.w - this.ball.d) / 2;
@@ -171,7 +214,6 @@ class Game
                     if(brick.toDestroy)
                     {
                         this.bricks.splice(i, 1);
-                        this.entities.splice(this.entities.indexOf(brick), 1);
                     }
 
                     if(this.ball.y + this.ball.d - this.ball.dy <= brick.y
@@ -184,15 +226,69 @@ class Game
                 }
             }
         }
+        
+        for(let i in this.activeBonuses)
+        {
+            let activeBonus = this.activeBonuses[i];
+
+            activeBonus.Update(dt);
+            if(activeBonus.toDestroy)
+                delete this.activeBonuses[i];
+        }
+    }
+
+    Render(_t)
+    {
+        requestAnimationFrame(this.Render.bind(this));
+
+        let dt = (_t - this.lastRender) / (1000 / 60);
+        if(dt > 1)
+            dt = 1;
+
+        this.Update(dt);
 
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         
         this.ctx.fillStyle = '#ffffff';
         this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-        for(let i in this.entities)
+        let entities = [this.ball, this.paddle, ...this.bricks, ...this.bonusBricks];
+
+        for(let i in entities)
+            entities[i].Render(this.ctx, dt);
+
+        this.ctx.fillStyle = '#000000';
+        this.ctx.fillRect(0, this.canvas.height - 100, this.canvas.width, 100);
+
+        this.ctx.drawImage(this.sheet, 0, 0, 50, 50, 20, this.canvas.height - 50 - 15, 25, 25);
+        
+        this.ctx.fillStyle = '#ffffff';
+        this.ctx.font = 'bold 32px sans-serif';
+        this.ctx.textAlign = 'left';
+        this.ctx.textBaseline = 'middle';
+        this.ctx.fillText(`${this.hp}/${GAME_CONFIG.INITIAL_HP}`, 20 + 25 + 5, this.canvas.height - 50);
+
+        for(let i in this.activeBonuses)
         {
-            this.entities[i].Render(this.ctx, dt);
+            let activeBonus = this.activeBonuses[i];
+
+            let spriteOffset = 0;
+            switch(activeBonus.type)
+            {
+                case GAME_CONFIG.BONUS_SHOOT:
+                    spriteOffset = 2;
+                    break;
+
+                case GAME_CONFIG.BONUS_ADD_BALL:
+                    spriteOffset = 1;
+                    break;
+
+                case GAME_CONFIG.BONUS_LARGE_PADDLE:
+                    spriteOffset = 0;
+                    break;
+            }
+
+            this.ctx.drawImage(this.sheet, spriteOffset * 50, 150, 50, 50, 100 + i * 25, this.canvas.height - 50 - 15, 25, 25);
         }
 
         this.lastRender = _t;
@@ -261,14 +357,14 @@ class Brick extends Entity
 {
     constructor(_x, _y, _type)
     {
-        super(_x, _y, BRICK_WIDTH, BRICK_HEIGHT);
+        super(_x, _y, GAME_CONFIG.BRICK_WIDTH, GAME_CONFIG.BRICK_HEIGHT);
 
         this.type = _type;
 
         this.hp = 1;
         this.toDestroy = false;
 
-        if(this.type == 2)
+        if(this.type == GAME_CONFIG.BRICK_HARD)
             this.hp = 2;
     }
 
@@ -278,6 +374,13 @@ class Brick extends Entity
 
         if(this.hp <= 0)
             this.toDestroy = true;
+
+        if(this.type == GAME_CONFIG.BRICK_BONUS && this.toDestroy)
+        {
+            let bonusType = GAME_CONFIG.BONUS_LARGE_PADDLE; // Utils.RandomArray([GAME_CONFIG.BONUS_ADD_BALL, GAME_CONFIG.BONUS_LARGE_PADDLE, GAME_CONFIG.BONUS_SHOOT]);
+            let bonus = new BonusBrick(this.x, this.y, bonusType);
+            game.bonusBricks.push(bonus);
+        }
     }
 
     Render(_ctx, _dt)
@@ -287,8 +390,48 @@ class Brick extends Entity
         if(this.hp == 2)
             color = '#ff0000';
 
+        if(this.type == GAME_CONFIG.BRICK_BONUS)
+            color = '#ff6600';
+
         _ctx.fillStyle = color;
         _ctx.fillRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2);
+    }
+}
+
+class BonusBrick extends Entity
+{
+    constructor(_x, _y, _type)
+    {
+        super(_x, _y, GAME_CONFIG.BRICK_WIDTH, GAME_CONFIG.BRICK_HEIGHT);
+
+        this.dy = GAME_CONFIG.BONUS_SPEED;
+        this.type = _type;
+    }
+
+    Render(_ctx, _dt)
+    {
+        let spriteOffset = 0;
+
+        switch(this.type)
+        {
+            case GAME_CONFIG.BONUS_SHOOT:
+                spriteOffset = 2;
+                break;
+
+            case GAME_CONFIG.BONUS_ADD_BALL:
+                spriteOffset = 1;
+                break;
+
+            case GAME_CONFIG.BONUS_LARGE_PADDLE:
+                spriteOffset = 0;
+                break;
+        }
+        
+        _ctx.fillStyle = '#ff6600';
+        Utils.RoundRect(_ctx, this.x + 1, this.y + 1, this.w - 2, this.h - 2, 10);
+        _ctx.fill();
+
+        _ctx.drawImage(game.sheet, spriteOffset * 50, 100, 50, 50, this.x + (this.w - 25) / 2, this.y, 25, 25);
     }
 }
 
@@ -296,12 +439,12 @@ class Paddle extends Entity
 {
     constructor(_x, _y)
     {
-        super(_x, _y, PADDLE_WIDTH, BRICK_HEIGHT);
+        super(_x, _y, GAME_CONFIG.PADDLE_WIDTH, GAME_CONFIG.BRICK_HEIGHT);
 
         this.dx = 0;
 
         this.maxAngle = Math.PI / 20;
-        this.speed = PADDLE_SPEED;
+        this.speed = GAME_CONFIG.PADDLE_SPEED;
 
         this.angle = 0;
         this.targetAngle = 0;
@@ -374,8 +517,8 @@ class Ball extends Entity
         
         this.launched = true;
         
-        this.dx = BALL_SPEED;
-        this.dy = -BALL_SPEED;
+        this.dx = GAME_CONFIG.BALL_SPEED;
+        this.dy = -GAME_CONFIG.BALL_SPEED;
     }
 
     Render(_ctx, _dt)
@@ -385,6 +528,62 @@ class Ball extends Entity
         _ctx.beginPath();
         _ctx.arc(this.x + this.d / 2, this.y + this.d / 2, this.d / 2, -Math.PI, Math.PI);
         _ctx.fill();
+    }
+}
+
+class Bonus
+{
+    constructor(_type)
+    {
+        this.type = _type;
+
+        this.maxLifetime = 200;
+        this.lifetime = this.maxLifetime;
+        this.toDestroy = false;
+    }
+
+    Update(_dt)
+    {
+        this.lifetime -= _dt;
+
+        if(this.lifetime < 0)
+            this.Disable();
+    }
+
+    Enable()
+    {
+        this.lifetime = this.maxLifetime;
+    }
+
+    Disable()
+    {
+        this.toDestroy = true;
+    }
+}
+
+class LargePaddleBonus extends Bonus
+{
+    constructor()
+    {
+        super(GAME_CONFIG.BONUS_LARGE_PADDLE);
+    }
+
+    Enable()
+    {
+        super.Enable();
+
+        let oldW = game.paddle.w;
+        game.paddle.w = GAME_CONFIG.PADDLE_WIDTH * 1.5;
+        game.paddle.x += (oldW - game.paddle.w) / 2;
+    }
+
+    Disable()
+    {
+        super.Disable();
+        
+        let oldW = game.paddle.w;
+        game.paddle.w = GAME_CONFIG.PADDLE_WIDTH;
+        game.paddle.x += (oldW - game.paddle.w) / 2;
     }
 }
 
@@ -410,10 +609,36 @@ class Utils
         return Math.atan2(a, b);
     }
 
+    static Random(_min, _max)
+    {
+        return Math.random() * (_max - _min) + _min;
+    }
+    static RandomRound(_min, _max)
+    {
+        return Math.floor(Math.random() * (_max - _min) + _min);
+    }
+    static RandomArray(_array)
+    {
+        let len = _array.length;
+        return _array[this.RandomRound(0, len)];
+    }
 
     static Clamp(_value, _min, _max)
     {
         return Math.min(Math.max(_value, _min), _max);
+    }
+    
+    static RoundRect(_ctx, _x, _y, _w, _h, _r)
+    {
+        if(_w < 2 * _r) _r = _w / 2;
+        if(_h < 2 * _r) _r = _h / 2;
+        _ctx.beginPath();
+        _ctx.moveTo(_x + _r, _y);
+        _ctx.arcTo(_x + _w, _y,   _x + _w, _y + _h, _r);
+        _ctx.arcTo(_x + _w, _y + _h, _x,   _y + _h, _r);
+        _ctx.arcTo(_x, _y + _h, _x, _y, _r);
+        _ctx.arcTo(_x, _y, _x + _w, _y, _r);
+        _ctx.closePath();
     }
 }
 
