@@ -74,6 +74,8 @@ const GAME_CONFIG =
     BONUS_ADD_HP: 3,
     BONUS_BIG_BALL: 4,
 
+    SCORE_PER_BRICK: 80,
+
     BRICK_COLOR: '#000000',
     PADDLE_COLOR: '#000000',
     BALL_COLOR: '#000000',
@@ -108,6 +110,12 @@ class Game
         this.sheet = new Image();
         this.sheet.src = './sheet.png';
 
+        this.score = 0;
+        this.combo = 0;
+
+        this.hp = GAME_CONFIG.INITIAL_HP;
+        this.gameOver = false;
+
         this.LoadLevel(0);
     }
 
@@ -121,9 +129,6 @@ class Game
         }
 
         this.currentLevel = _id;
-
-        this.hp = GAME_CONFIG.INITIAL_HP;
-        this.gameOver = false;
         
         this.bricks = [];
         this.bonusBricks = [];
@@ -310,19 +315,25 @@ class Game
         this.ctx.drawImage(this.sheet, 150, 50, 50, 50, 20, this.canvas.height - 50 - 15, 25, 25);
         
         this.ctx.fillStyle = GAME_CONFIG.UI_TEXT_COLOR;
-        this.ctx.font = 'bold 32px sans-serif';
+        this.ctx.font = 'bold 40px sans-serif';
         this.ctx.textAlign = 'left';
         this.ctx.textBaseline = 'middle';
-        this.ctx.fillText(`${this.hp}/${GAME_CONFIG.INITIAL_HP}`, 20 + 25 + 5, this.canvas.height - 50);
+        this.ctx.fillText(`${this.hp}/${GAME_CONFIG.INITIAL_HP}`, 20 + 25 + 10, this.canvas.height - 50);
 
         let n = 0;
         for(let i in this.activeBonuses)
         {
             let activeBonus = this.activeBonuses[i];
-            this.ctx.drawImage(this.sheet, activeBonus.SpriteOffset() * 50, 50, 50, 50, 100 + n * 30, this.canvas.height - 50 - 15, 25, 25);
+            this.ctx.drawImage(this.sheet, activeBonus.SpriteOffset() * 50, 50, 50, 50, 125 + n * (25 + 10), this.canvas.height - 50 - 15, 25, 25);
 
             n++;
         }
+
+        this.ctx.textAlign = 'right';
+        this.ctx.fillText(`${this.score}`.padStart(6, '0'), this.canvas.width - 20, this.canvas.height - 50);
+
+        if(this.combo > 1)
+            this.ctx.fillText(`x${this.combo}`, this.canvas.width - 20 - 150, this.canvas.height - 50);
 
         this.lastRender = _t;
     }
@@ -420,7 +431,7 @@ class Brick extends Entity
 
             if(Math.random() <= GAME_CONFIG.BONUS_CHANCE_EFFICIENT)
             {
-                let newPool = pool.filter(a => !game.activeBonuses[a]);
+                let newPool = pool.filter(a => (!game.activeBonuses[a] && game.bonusBricks.filter(a => a.type == a).length == 0));
                 if(newPool.length > 0)
                     pool = newPool;
             }
@@ -611,11 +622,17 @@ class Ball extends Entity
             game.balls.splice(game.balls.indexOf(this), 1);
 
             if(this.main)
+            {
+                game.combo = 0;
                 game.LoseLife();
+            }
         }
 
         if(Utils.Collision(this, game.paddle) && this.dy > 0)
         {
+            if(this.main)
+                game.combo = 0;
+
             let hit = (this.x - (game.paddle.x + game.paddle.w / 2)) / (game.paddle.w / 2);
             let angle = hit * GAME_CONFIG.MAX_BOUNCE_ANGLE;
 
@@ -631,6 +648,10 @@ class Ball extends Entity
 
             if(Utils.Collision(this, brick))
             {
+                if(this.main)
+                    game.combo++;
+                    
+                game.score += GAME_CONFIG.SCORE_PER_BRICK * game.combo;
                 brick.OnHit(this);
 
                 if(brick.toDestroy)
