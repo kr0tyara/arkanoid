@@ -17,15 +17,52 @@ const GAME_CONFIG =
 
         22222222222
         11111111111
-        13111111111
-        11111111311
-        11131111111
-        33333333333`
+        11111111111
+        11111111111
+        11111111111
+        11111111111`,
+        `
+
+        1
+        11
+        111
+        1111
+        11111
+        111111
+        1111111
+        11111111
+        111111111
+        1111111111
+        22222222221`,
+
+        `
+        
+
+        11111111111
+        11111111111
+        11333133311
+        11333133311
+        11131113111
+        11131113111
+        11111111111
+        13111111131
+        13111111131
+        11333333311
+        11333333311
+        11111111111
+        11111111111
+
+        `
     ],
 
     BRICK_REGULAR: 1,
     BRICK_HARD: 2,
     BRICK_BONUS: 3,
+    BRICK_WALL: 4,
+    
+    BONUS_CHANCE: .25,
+    MAX_BONUSES: 20,
+    BONUS_CHANCE_EFFICIENT: .5,
 
     BONUS_BIG_PADDLE: 0,
     BONUS_ADD_BALL: 1,
@@ -55,11 +92,20 @@ class Game
         this.sheet = new Image();
         this.sheet.src = './sheet.png';
 
-        this.LoadLevel();
+        this.LoadLevel(0);
     }
 
-    LoadLevel()
+    LoadLevel(_id)
     {
+        if(!GAME_CONFIG.LEVELS[_id])
+        {
+            this.gameOver = true;
+            alert('спасибо за игру!');
+            return;
+        }
+
+        this.currentLevel = _id;
+
         this.hp = GAME_CONFIG.INITIAL_HP;
         this.gameOver = false;
         
@@ -74,10 +120,12 @@ class Game
 
         this.SpawnBall(true);
 
-        let level = GAME_CONFIG.LEVELS[0];
+        let level = GAME_CONFIG.LEVELS[_id];
         
         let x = 0;
         let y = 0;
+
+        let bonusesAdded = 0;
         
         for(let i = 0; i < level.length; i++)
         {
@@ -100,6 +148,11 @@ class Game
 
                 case '3':
                     type = GAME_CONFIG.BRICK_BONUS;
+                    bonusesAdded++;
+                    break;
+
+                case '4':
+                    type = GAME_CONFIG.BRICK_WALL;
                     break;
 
                 default:
@@ -110,6 +163,18 @@ class Game
             this.bricks.push(brick);
 
             x++;
+        }
+
+        let randomize = this.bricks.toSorted((a, b) => Math.random() - .5);
+        for(let i = randomize.length - 1; i >= 0; i--)
+        {
+            let brick = randomize[i];
+
+            if(brick.type == GAME_CONFIG.BRICK_REGULAR && bonusesAdded < GAME_CONFIG.MAX_BONUSES && Math.random() <= GAME_CONFIG.BONUS_CHANCE)
+            {
+                brick.type = GAME_CONFIG.BRICK_BONUS;
+                bonusesAdded++;
+            }
         }
     }
 
@@ -182,7 +247,7 @@ class Game
             }
         }
 
-        for(let i in this.balls)
+        for(let i = this.balls.length - 1; i >= 0; i--)
         {
             let ball = this.balls[i];
             ball.Update(_dt);
@@ -195,6 +260,11 @@ class Game
             activeBonus.Update(_dt);
             if(activeBonus.toDestroy)
                 delete this.activeBonuses[i];
+        }
+
+        if(this.bricks.filter(a => a.type != GAME_CONFIG.BRICK_WALL).length == 0)
+        {
+            this.LoadLevel(this.currentLevel + 1);
         }
     }
 
@@ -316,8 +386,11 @@ class Brick extends Entity
             this.hp = 2;
     }
 
-    OnHit()
+    OnHit(_by)
     {
+        if(this.type == GAME_CONFIG.BRICK_WALL && !_by.noBounce)
+            return;
+
         this.hp--;
 
         if(this.hp <= 0)
@@ -325,9 +398,16 @@ class Brick extends Entity
 
         if(this.type == GAME_CONFIG.BRICK_BONUS && this.toDestroy)
         {
-            let pool = [GAME_CONFIG.BONUS_ADD_BALL, GAME_CONFIG.BONUS_BIG_PADDLE, GAME_CONFIG.BONUS_BIG_BALL, GAME_CONFIG.BONUS_SLOW_BALL];
+            let pool = [GAME_CONFIG.BONUS_ADD_BALL, GAME_CONFIG.BONUS_BIG_PADDLE, GAME_CONFIG.BONUS_BIG_BALL];
             if(game.hp < GAME_CONFIG.INITIAL_HP)
                 pool.push(GAME_CONFIG.BONUS_ADD_HP);
+
+            if(Math.random() <= GAME_CONFIG.BONUS_CHANCE_EFFICIENT)
+            {
+                let newPool = pool.filter(a => !game.activeBonuses[a]);
+                if(newPool.length > 0)
+                    pool = newPool;
+            }
 
             let bonusType = Utils.RandomArray(pool);
             let bonus = new BonusBrick(this.x, this.y, bonusType);
@@ -344,6 +424,9 @@ class Brick extends Entity
 
         if(this.type == GAME_CONFIG.BRICK_BONUS)
             color = '#ff6600';
+
+        if(this.type == GAME_CONFIG.BRICK_WALL)
+            color = '#aaaaaa';
 
         _ctx.fillStyle = color;
         _ctx.fillRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2);
@@ -533,7 +616,7 @@ class Ball extends Entity
 
             if(Utils.Collision(this, brick))
             {
-                brick.OnHit();
+                brick.OnHit(this);
 
                 if(brick.toDestroy)
                     game.bricks.splice(i, 1);
