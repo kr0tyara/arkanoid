@@ -11,8 +11,8 @@ body
     top: 50%;
     transform: translate(-50%, -50%);
     
-    aspect-ratio: 9 / 16;
-    width: min(calc(100vh * (9 / 16)), 100vw, 720px);
+    aspect-ratio: 3 / 4;
+    width: min(calc(100vh * (3 / 4)), 100vw, 720px);
     height: auto; 
 }
 #game

@@ -1,7 +1,23 @@
-const   BRICK_WIDTH  = 75;
-        BRICK_HEIGHT = 25;
-        PADDLE_SPEED = 10;
-        BALL_SPEED   = 10;
+const   BRICK_WIDTH   = 65;
+        BRICK_HEIGHT  = 25;
+        PADDLE_WIDTH  = 125;
+        PADDLE_SPEED  = 10;
+        BALL_DIAMETER = 25;
+        BALL_SPEED    = 10;
+
+const   LEVELS =
+[
+    `
+     
+     
+
+     22222222222
+     11111111111
+     11111111111
+     11111111111
+     11111111111
+     11111111111`
+];
 
 var game;
 
@@ -32,26 +48,45 @@ class Game
         this.entities = [];
         this.bricks = [];
 
-        this.paddle = new Paddle();
+        this.paddle = new Paddle((this.canvas.width - PADDLE_WIDTH) / 2, this.canvas.height - 200);
 
-        this.ball = new Ball();
-        this.ball.dx = this.ball.dy = -BALL_SPEED;
+        this.ball = new Ball(this.paddle.x + (this.paddle.w - BALL_DIAMETER) / 2, this.paddle.y - BALL_DIAMETER, BALL_DIAMETER);
 
         this.entities.push(this.paddle, this.ball);
 
-        let rows = Math.floor(this.canvas.width / BRICK_WIDTH);
-        let columns = 6;
-
-        let x = Math.floor((this.canvas.width - rows * BRICK_WIDTH) / 2);
-
-        for(let i = 0; i < rows; i++)
+        let level = LEVELS[0];
+        
+        let x = 0;
+        let y = 0;
+        
+        for(let i = 0; i < level.length; i++)
         {
-            for(let j = 0; j < columns; j++)
+            let type = 0;
+
+            switch(level[i])
             {
-                let brick = new Brick(x + i * (BRICK_WIDTH + 2), 300 + j * (BRICK_HEIGHT + 2));
-                this.bricks.push(brick);
-                this.entities.push(brick);
+                case '\n':
+                    x = 0;
+                    y++;
+                    continue;
+
+                case '1':
+                    type = 1;
+                    break;
+
+                case '2':
+                    type = 2;
+                    break;
+
+                default:
+                    continue;
             }
+
+            let brick = new Brick(x * BRICK_WIDTH, y * BRICK_HEIGHT, type);
+            this.bricks.push(brick);
+            this.entities.push(brick);
+
+            x++;
         }
     }
 
@@ -69,8 +104,7 @@ class Game
 
         this.entities.splice(this.entities.indexOf(this.ball), 1);
 
-        this.ball = new Ball();
-        this.ball.dx = this.ball.dy = -BALL_SPEED;
+        this.ball = new Ball(this.paddle.x + (this.paddle.w - BALL_DIAMETER) / 2, this.paddle.y - BALL_DIAMETER, BALL_DIAMETER);
         this.entities.push(this.ball);
     }
 
@@ -94,51 +128,60 @@ class Game
         if(this.paddle.x > this.canvas.width - this.paddle.w)
             this.paddle.x = this.canvas.width - this.paddle.w;
 
-        this.ball.x += this.ball.dx * dt;
-        this.ball.y += this.ball.dy * dt;
+        if(!this.ball.launched)
+            this.ball.x = this.paddle.x + (this.paddle.w - this.ball.d) / 2;
 
-        if(this.ball.x < 0 && this.ball.dx < 0
-            || this.ball.x > this.canvas.width - this.ball.d && this.ball.dx > 0)
-            this.ball.dx = -this.ball.dx;
-
-        if(this.ball.y < 0 && this.ball.dy < 0)
-            this.ball.dy = -this.ball.dy;
-
-        if(this.ball.y > this.canvas.height - this.ball.d)
+        else
         {
-            this.LoseLife();
-        }
+            this.ball.x += this.ball.dx * dt;
+            this.ball.y += this.ball.dy * dt;
 
-        if(Utils.Collision(this.ball, this.paddle) && this.ball.dy > 0)
-        {
-            let hit = (this.ball.x - (this.paddle.x + this.paddle.w / 2)) / (this.paddle.w / 2);
-            let maxAngle = Math.PI / 3;
-            let angle = hit * maxAngle;
+            if(this.ball.x < 0 && this.ball.dx < 0
+                || this.ball.x > this.canvas.width - this.ball.d && this.ball.dx > 0)
+                this.ball.dx = -this.ball.dx;
 
-            let speed = Math.hypot(this.ball.dx, this.ball.dy);
+            if(this.ball.y < 0 && this.ball.dy < 0)
+                this.ball.dy = -this.ball.dy;
 
-            this.ball.dx = speed * Math.sin(angle);
-            this.ball.dy = -Math.abs(speed * Math.cos(angle));
+            if(this.ball.y > this.canvas.height - this.ball.d)
+                this.LoseLife();
 
-            this.paddle.SetOffset(18);
-        }
-
-        for(let i = this.bricks.length - 1; i >= 0; i--)
-        {
-            let brick = this.bricks[i];
-
-            if(Utils.Collision(this.ball, brick))
+            if(Utils.Collision(this.ball, this.paddle) && this.ball.dy > 0)
             {
-                this.bricks.splice(i, 1);
-                this.entities.splice(this.entities.indexOf(brick), 1);
+                let hit = (this.ball.x - (this.paddle.x + this.paddle.w / 2)) / (this.paddle.w / 2);
+                let maxAngle = Math.PI / 3;
+                let angle = hit * maxAngle;
 
-                if(this.ball.y + this.ball.d - this.ball.dy <= brick.y
-                    || this.ball.y - this.ball.dy >= brick.y + brick.h)
-                    this.ball.dy = -this.ball.dy;
-                else
-                    this.ball.dx = -this.ball.dx;
+                let speed = Math.hypot(this.ball.dx, this.ball.dy);
 
-                break;
+                this.ball.dx = speed * Math.sin(angle);
+                this.ball.dy = -Math.abs(speed * Math.cos(angle));
+
+                this.paddle.SetOffset(18);
+            }
+
+            for(let i = this.bricks.length - 1; i >= 0; i--)
+            {
+                let brick = this.bricks[i];
+
+                if(Utils.Collision(this.ball, brick))
+                {
+                    brick.OnHit();
+
+                    if(brick.toDestroy)
+                    {
+                        this.bricks.splice(i, 1);
+                        this.entities.splice(this.entities.indexOf(brick), 1);
+                    }
+
+                    if(this.ball.y + this.ball.d - this.ball.dy <= brick.y
+                        || this.ball.y - this.ball.dy >= brick.y + brick.h)
+                        this.ball.dy = -this.ball.dy;
+                    else
+                        this.ball.dx = -this.ball.dx;
+
+                    break;
+                }
             }
         }
 
@@ -159,6 +202,11 @@ class Game
     {
         switch(e.keyCode)
         {
+            case 13:
+            case 32:
+                this.ball.Launch();
+                break;
+
             case 37:
             case 65:
                 this.paddle.leftPressed = true;
@@ -211,17 +259,44 @@ class Entity
 
 class Brick extends Entity
 {
-    constructor(_x, _y)
+    constructor(_x, _y, _type)
     {
         super(_x, _y, BRICK_WIDTH, BRICK_HEIGHT);
+
+        this.type = _type;
+
+        this.hp = 1;
+        this.toDestroy = false;
+
+        if(this.type == 2)
+            this.hp = 2;
+    }
+
+    OnHit()
+    {
+        this.hp--;
+
+        if(this.hp <= 0)
+            this.toDestroy = true;
+    }
+
+    Render(_ctx, _dt)
+    {
+        let color = '#000000';
+
+        if(this.hp == 2)
+            color = '#ff0000';
+
+        _ctx.fillStyle = color;
+        _ctx.fillRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2);
     }
 }
 
 class Paddle extends Entity
 {
-    constructor()
+    constructor(_x, _y)
     {
-        super((game.canvas.width - BRICK_WIDTH * 2) / 2, game.canvas.height - 100, BRICK_WIDTH * 2, BRICK_HEIGHT);
+        super(_x, _y, PADDLE_WIDTH, BRICK_HEIGHT);
 
         this.dx = 0;
 
@@ -281,14 +356,26 @@ class Paddle extends Entity
 
 class Ball extends Entity
 {
-    constructor()
+    constructor(_x, _y, _d)
     {
-        let d = 25;
-        super((game.canvas.width - d) / 2, game.canvas.height - 200, d, d);
+        super(_x, _y, _d, _d);
 
         this.dx = 0;
         this.dy = 0;
-        this.d = d;
+        this.d = _d;
+
+        this.launched = false;
+    }
+
+    Launch()
+    {
+        if(this.launched)
+            return;
+        
+        this.launched = true;
+        
+        this.dx = BALL_SPEED;
+        this.dy = -BALL_SPEED;
     }
 
     Render(_ctx, _dt)
