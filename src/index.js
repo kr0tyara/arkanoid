@@ -20,4 +20,9 @@ window.addEventListener('load', () =>
     Bonus.Register(GAME_CONFIG.BONUS_BIG_BALL, BigBallBonus);
     Bonus.Register(GAME_CONFIG.BONUS_BIG_PADDLE, BigPaddleBonus);
     Bonus.Register(GAME_CONFIG.BONUS_SLOW_BALL, SlowBallBonus);
+
+    document.querySelector('#app_close_tutorial').addEventListener('click', () =>
+    {
+        document.querySelector('#app_tutorial').style.display = 'none';
+    });
 });

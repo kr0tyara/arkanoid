@@ -12,6 +12,28 @@
     <body>
         <div class="app_container">
             <canvas id="app" width="720" height="960"></canvas>
+
+            <div class="tutorial" id="app_tutorial">
+                <p>Управляй ракеткой с помощью стрелочек.</p>
+                <p>Жми Enter, чтобы запустить шарик.</p>
+                
+                <p>Разбивай кирпичи!</p>
+                <ul>
+                    <li><b style="color: #ffffff;">Обычные</b></li>
+                    <li><b style="color: #ff0000;">Стенки (нужно два удара)</b></li>
+                    <li><b style="color: #009b00;">С бонусами</b></li>
+                </ul>
+
+                <p>Бонусы:</p>
+                <ul>
+                    <li><span class="icon big_paddle"></span>большая ракетка</li>
+                    <li><span class="icon big_ball"></span>большой мячик</li>
+                    <li><span class="icon add_ball"></span>новый мячик</li>
+                    <li><span class="icon add_hp"></span>+1 здоровье</li>
+                </ul>
+
+                <button id="app_close_tutorial">закрыть</button>
+            </div>
         </div>
     </body>
 </html>
