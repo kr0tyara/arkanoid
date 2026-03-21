@@ -11,6 +11,8 @@ export default class Bonus
         this.maxLifetime = 600;
         this.lifetime = this.maxLifetime;
         this.toDestroy = false;
+
+        this.aboutToExpire = false;
     }
 
     static Register(_type, _class)
@@ -61,6 +63,9 @@ export default class Bonus
     {
         this.lifetime -= _dt;
 
+        if(this.lifetime < this.maxLifetime / 4 && !this.aboutToExpire)
+            this.AboutToExpire();
+
         if(this.lifetime < 0)
             this.Disable();
     }
@@ -68,6 +73,11 @@ export default class Bonus
     Enable()
     {
         this.lifetime = this.maxLifetime;
+    }
+
+    AboutToExpire()
+    {
+        this.aboutToExpire = true;
     }
 
     Disable()

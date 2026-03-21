@@ -18,6 +18,12 @@ export default class BigPaddleBonus extends Bonus
         game.paddle.x += (oldW - game.paddle.w) / 2;
     }
 
+    AboutToExpire()
+    {
+        super.AboutToExpire();
+        game.paddle.Flicker(GAME_CONFIG.PADDLE_WIDTH, game.paddle.h);
+    }
+
     Disable()
     {
         super.Disable();
@@ -25,5 +31,7 @@ export default class BigPaddleBonus extends Bonus
         let oldW = game.paddle.w;
         game.paddle.w = GAME_CONFIG.PADDLE_WIDTH;
         game.paddle.x += (oldW - game.paddle.w) / 2;
+
+        game.paddle.Unflicker();
     }
 }

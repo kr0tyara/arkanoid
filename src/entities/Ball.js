@@ -84,7 +84,7 @@ export default class Ball extends Entity
         {
             let brick = game.bricks[i];
 
-            if(Utils.Collision(this, brick))
+            if(Utils.Collision(this, brick) && !brick.toDestroy)
             {
                 game.AddScore(GAME_CONFIG.SCORE_PER_BRICK, this.main);
 
@@ -123,7 +123,12 @@ export default class Ball extends Entity
         _ctx.fillStyle = this.main ? GAME_CONFIG.BALL_COLOR : GAME_CONFIG.BALL_AUX_COLOR;
 
         _ctx.beginPath();
-        _ctx.arc(this.x + this.d / 2, this.y + this.d / 2, this.d / 2, -Math.PI, Math.PI);
+
+        let d = this.d;
+        if(this.flicker != null && (Math.floor(game.t / 7) % 2 == 0))
+            d = this.flicker.w;
+
+        _ctx.arc(this.x + this.d / 2, this.y + this.d / 2, d / 2, -Math.PI, Math.PI);
         _ctx.fill();
     }
 }

@@ -31,6 +31,18 @@ export default class BigBallBonus extends Bonus
         }
     }
 
+    AboutToExpire()
+    {
+        super.AboutToExpire();
+
+        for(let i in game.balls)
+        {
+            let ball = game.balls[i];
+            if(ball.main)
+                ball.Flicker(GAME_CONFIG.BALL_DIAMETER, GAME_CONFIG.BALL_DIAMETER);
+        }
+    }
+
     Enable()
     {
         super.Enable();
@@ -41,5 +53,12 @@ export default class BigBallBonus extends Bonus
     {
         super.Disable();
         this.SetBig(false);
+
+        for(let i in game.balls)
+        {
+            let ball = game.balls[i];
+            if(ball.main)
+                ball.Unflicker();
+        }
     }
 }

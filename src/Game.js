@@ -86,7 +86,7 @@ export const GAME_CONFIG =
     BALL_COLOR: '#000000',
     BALL_AUX_COLOR: '#aaaaaa',
     BRICK_HARD_COLOR: '#ff0000',
-    BRICK_BONUS_COLOR: '#00cc00',
+    BRICK_BONUS_COLOR: '#009b00',
     BRICK_WALL_COLOR: '#aaaaaa',
 
     BACKGROUND_COLOR: '#ffffff',
@@ -111,6 +111,8 @@ export default class Game
         this.screenShake = false;
         this.shakeTime = 5;
         this.shakeTimer = 0;
+
+        this.t = 0;
     }
 
     Init()
@@ -276,6 +278,8 @@ export default class Game
 
     Update(_dt)
     {
+        this.t += _dt;
+
         if(this.gameOver)
             return;
 

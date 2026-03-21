@@ -1,6 +1,7 @@
-import Utils from '../Utils.js';
+import { game } from '../index.js';
 import { GAME_CONFIG } from '../Game.js';
 import Entity from './Entity.js';
+import Utils from '../Utils.js';
 
 export default class Paddle extends Entity
 {
@@ -54,11 +55,15 @@ export default class Paddle extends Entity
             this.angle = Utils.LerpRotation(this.angle, this.targetAngle, _dt / 4);
             this.offset = Utils.Lerp(this.offset, this.targetOffset, _dt / 4);
 
+            let w = this.w;
+            if(this.flicker != null && (Math.floor(game.t / 7) % 2 == 0))
+                w = this.flicker.w;
+
             _ctx.translate(this.x + this.w / 2, this.y + this.h / 2 + this.offset);
             _ctx.rotate(this.angle);
             
             _ctx.fillStyle = GAME_CONFIG.PADDLE_COLOR;
-            _ctx.fillRect(-this.w / 2, -this.h / 2, this.w, this.h);
+            _ctx.fillRect(-w / 2, -this.h / 2, w, this.h);
 
         _ctx.restore();
     }
