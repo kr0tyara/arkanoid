@@ -100,9 +100,14 @@ class Game
 
         document.addEventListener('keydown', this.KeyDown.bind(this));
         document.addEventListener('keyup', this.KeyUp.bind(this));
+        window.addEventListener('blur', this.Blur.bind(this));
 
         this.lastRender = 0;
         requestAnimationFrame(this.Render.bind(this));
+
+        this.screenShake = false;
+        this.shakeTime = 5;
+        this.shakeTimer = 0;
     }
 
     Init()
@@ -111,6 +116,7 @@ class Game
         this.sheet.src = './sheet.png';
 
         this.score = 0;
+        this.combo = 0;
 
         this.hp = GAME_CONFIG.INITIAL_HP;
         this.gameOver = false;
@@ -127,17 +133,15 @@ class Game
             return;
         }
 
-        this.combo = 0;
+        this.ResetCombo();
 
         this.currentLevel = _id;
         
         this.bricks = [];
         this.bonusBricks = [];
-
-        this.balls = [];
-
         this.activeBonuses = {};
 
+        this.balls = [];
         this.paddle = new Paddle((this.canvas.width - GAME_CONFIG.PADDLE_WIDTH) / 2, this.canvas.height - 200);
 
         this.SpawnBall(true);
@@ -187,6 +191,7 @@ class Game
             x++;
         }
 
+        // раскидаем бонусы на случайные кирпичи
         let randomize = this.bricks.toSorted((a, b) => Math.random() - .5);
         for(let i = randomize.length - 1; i >= 0; i--)
         {
@@ -331,16 +336,40 @@ class Game
 
         this.Update(dt);
 
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        
-        this.ctx.fillStyle = GAME_CONFIG.BACKGROUND_COLOR;
-        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+        this.ctx.save();
 
-        let entities = [...this.balls, this.paddle, ...this.bricks, ...this.bonusBricks];
+            this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
-        for(let i in entities)
-            entities[i].Render(this.ctx, dt);
+            this.ctx.fillStyle = GAME_CONFIG.BACKGROUND_COLOR;
+            this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+            
+            // эффект тряски экрана
+            if(this.screenShake)
+            {
+                this.shakeTimer -= 1 * dt;
+                if(this.shakeTimer <= 0)
+                    this.screenShake = false;
 
+                let shake =
+                {
+                    x: Utils.Random(-1, 1),
+                    y: Utils.Random(-1, 1)
+                }
+                let t = Utils.Clamp(this.shakeTimer / this.shakeTime, 0, 1);
+                shake.x *= t * 3;
+                shake.y *= t * 3;
+
+                this.ctx.translate(shake.x, shake.y);
+            }
+
+            let entities = [...this.balls, this.paddle, ...this.bricks, ...this.bonusBricks];
+
+            for(let i in entities)
+                entities[i].Render(this.ctx, dt);
+
+        this.ctx.restore();
+
+        // интерфейс
         this.ctx.fillStyle = GAME_CONFIG.UI_BACKGROUND_COLOR;
         this.ctx.fillRect(0, this.canvas.height - 100, this.canvas.width, 100);
 
@@ -368,6 +397,12 @@ class Game
             this.ctx.fillText(`x${this.combo}`, this.canvas.width - 20 - 150, this.canvas.height - 50);
 
         this.lastRender = _t;
+    }
+
+    ScreenShake()
+    {
+        this.screenShake = true;
+        this.shakeTimer = this.shakeTime;
     }
 
     KeyDown(e)
@@ -411,6 +446,13 @@ class Game
                 break;
         }
     }
+
+    Blur(e)
+    {
+        this.paddle.leftPressed = false;
+        this.paddle.rightPressed = false;
+        this.paddle.ResetDirection();
+    }
 }
 
 class Entity
@@ -447,7 +489,7 @@ class Brick extends Entity
 
     OnHit(_by)
     {
-        if(this.type == GAME_CONFIG.BRICK_WALL && !_by.noBounce)
+        if(this.type == GAME_CONFIG.BRICK_WALL && !_by.big)
             return;
 
         this.hp--;
@@ -455,12 +497,15 @@ class Brick extends Entity
         if(this.hp <= 0)
             this.toDestroy = true;
 
+        // выпадение случайного бонуса
         if(this.type == GAME_CONFIG.BRICK_BONUS && this.toDestroy)
         {
-            let pool = [GAME_CONFIG.BONUS_ADD_BALL, GAME_CONFIG.BONUS_BIG_PADDLE, GAME_CONFIG.BONUS_BIG_BALL];
+            // у BONUS_BIG_BALL шанс выпасть в 2 раза меньше, чем у всех остальных
+            let pool = [GAME_CONFIG.BONUS_ADD_BALL, GAME_CONFIG.BONUS_ADD_BALL, GAME_CONFIG.BONUS_BIG_PADDLE, GAME_CONFIG.BONUS_BIG_PADDLE, GAME_CONFIG.BONUS_BIG_BALL];
             if(game.hp < GAME_CONFIG.INITIAL_HP)
-                pool.push(GAME_CONFIG.BONUS_ADD_HP);
+                pool.push(GAME_CONFIG.BONUS_ADD_HP, GAME_CONFIG.BONUS_ADD_HP);
 
+            // с каким-то шансом игра постарается выдать конкретно тот бонус, которого сейчас у игрока нет
             if(Math.random() <= GAME_CONFIG.BONUS_CHANCE_EFFICIENT)
             {
                 let newPool = pool.filter(a => (!game.activeBonuses[a] && game.bonusBricks.filter(a => a.type == a).length == 0));
@@ -501,28 +546,7 @@ class BonusBrick extends Entity
         this.dy = GAME_CONFIG.BONUS_SPEED;
         this.type = _type;
 
-        switch(this.type)
-        {
-            case GAME_CONFIG.BONUS_BIG_PADDLE:
-                this.bonus = new BigPaddleBonus();
-                break;
-
-            case GAME_CONFIG.BONUS_ADD_BALL:
-                this.bonus = new AddBallBonus();
-                break;
-
-            case GAME_CONFIG.BONUS_SLOW_BALL:
-                this.bonus = new SlowBallBonus();
-                break;
-
-            case GAME_CONFIG.BONUS_ADD_HP:
-                this.bonus = new AddHPBonus();
-                break;
-
-            case GAME_CONFIG.BONUS_BIG_BALL:
-                this.bonus = new BigBallBonus();
-                break;
-        }
+        this.bonus = Bonus.GetByType(this.type);
     }
 
     Render(_ctx, _dt)
@@ -611,7 +635,7 @@ class Ball extends Entity
         this.main = _main;
 
         this.launched = false;
-        this.noBounce = false;
+        this.big = false;
     }
 
     Launch()
@@ -642,13 +666,16 @@ class Ball extends Entity
         this.x += this.dx * _dt;
         this.y += this.dy * _dt;
 
-        if(this.x < 0 && this.dx < 0
-            || this.x > game.canvas.width - this.d && this.dx > 0)
+        // отскок от стенок по горизонтали
+        if(this.x < 0 && this.dx < 0 ||
+            this.x > game.canvas.width - this.d && this.dx > 0)
             this.dx = -this.dx;
 
+        // по вертикали
         if(this.y < 0 && this.dy < 0)
             this.dy = -this.dy;
 
+        // вылет за пределы экрана
         if(this.y > game.canvas.height - this.d)
         {
             game.RemoveBall(this);
@@ -657,6 +684,7 @@ class Ball extends Entity
                 game.LoseLife();
         }
 
+        // отскок от ракетки
         if(Utils.Collision(this, game.paddle) && this.dy > 0)
         {
             if(this.main)
@@ -671,6 +699,7 @@ class Ball extends Entity
             game.paddle.SetOffset(12);
         }
 
+        // столкновение с кирпичами
         for(let i = game.bricks.length - 1; i >= 0; i--)
         {
             let brick = game.bricks[i];
@@ -680,20 +709,23 @@ class Ball extends Entity
                 game.AddScore(GAME_CONFIG.SCORE_PER_BRICK, this.main);
 
                 brick.OnHit(this);
-                this.Bounce(brick);
+                this.Bounce(brick, _dt);
 
                 break;
             }
         }
     }
 
-    Bounce(_brick)
+    Bounce(_brick, _dt)
     {
-        if(this.noBounce)
+        if(this.big)
+        {
+            game.ScreenShake();
             return;
-        
-        let prevX = this.x - this.dx;
-        let prevY = this.y - this.dy;
+        }
+
+        let prevX = this.x - this.dx * _dt;
+        let prevY = this.y - this.dy * _dt;
 
         let hitFromTop      = prevY + this.d <= _brick.y;
         let hitFromBottom   = prevY >= _brick.y + _brick.h;
@@ -725,6 +757,27 @@ class Bonus
         this.maxLifetime = 600;
         this.lifetime = this.maxLifetime;
         this.toDestroy = false;
+    }
+
+    static GetByType(_type)
+    {
+        switch(_type)
+        {
+            case GAME_CONFIG.BONUS_BIG_PADDLE:
+                return new BigPaddleBonus();
+
+            case GAME_CONFIG.BONUS_ADD_BALL:
+                return new AddBallBonus();
+
+            case GAME_CONFIG.BONUS_SLOW_BALL:
+                return new SlowBallBonus();
+
+            case GAME_CONFIG.BONUS_ADD_HP:
+                return new AddHPBonus();
+
+            case GAME_CONFIG.BONUS_BIG_BALL:
+                return new BigBallBonus();
+        }
     }
 
     SpriteOffset()
@@ -861,7 +914,7 @@ class BigBallBonus extends Bonus
                 ball.x += delta;
                 ball.y += delta;
 
-                ball.noBounce = _big;
+                ball.big = _big;
             }
         }
     }
