@@ -4,7 +4,7 @@ body
     margin: 0;
 }
 
-.game_container
+.app_container
 {
     position: fixed; 
     left: 50%;
@@ -15,7 +15,7 @@ body
     width: min(calc(100vh * (3 / 4)), 100vw, 720px);
     height: auto; 
 }
-#game
+#app
 {
     position: absolute;
     touch-action: none;
