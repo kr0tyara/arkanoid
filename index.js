@@ -111,7 +111,6 @@ class Game
         this.sheet.src = './sheet.png';
 
         this.score = 0;
-        this.combo = 0;
 
         this.hp = GAME_CONFIG.INITIAL_HP;
         this.gameOver = false;
@@ -127,6 +126,8 @@ class Game
             alert('спасибо за игру!');
             return;
         }
+
+        this.combo = 0;
 
         this.currentLevel = _id;
         
@@ -208,12 +209,23 @@ class Game
 
         this.balls.push(ball);
     }
+    RemoveBall(_ball)
+    {
+        let index = this.balls.indexOf(_ball);
+
+        if(index == -1)
+            return;
+
+        this.balls.splice(index, 1);
+    }
 
     LoseLife()
     {
         this.hp--;
         this.balls = [];
         this.bonusBricks = [];
+        
+        this.ResetCombo();
 
         for(let i in this.activeBonuses)
         {
@@ -229,6 +241,18 @@ class Game
         }
         else
             this.SpawnBall(true);
+    }
+
+    AddScore(_score, _addCombo)
+    {
+        if(_addCombo)
+            this.combo++;
+
+        this.score += _score * this.combo;
+    }
+    ResetCombo()
+    {
+        this.combo = 0;
     }
 
     ActivateBonus(_bonus)
@@ -264,7 +288,7 @@ class Game
                 this.ActivateBonus(bonus.bonus);
                 this.bonusBricks.splice(i, 1);
 
-                this.paddle.SetOffset(18);
+                this.paddle.SetOffset(12);
             }
         }
 
@@ -272,6 +296,14 @@ class Game
         {
             let ball = this.balls[i];
             ball.Update(_dt);
+        }
+
+        for(let i = this.bricks.length - 1; i >= 0; i--)
+        {
+            let brick = this.bricks[i];
+            
+            if(brick.toDestroy)
+                this.bricks.splice(i, 1);
         }
         
         for(let i in this.activeBonuses)
@@ -619,19 +651,16 @@ class Ball extends Entity
 
         if(this.y > game.canvas.height - this.d)
         {
-            game.balls.splice(game.balls.indexOf(this), 1);
+            game.RemoveBall(this);
 
             if(this.main)
-            {
-                game.combo = 0;
                 game.LoseLife();
-            }
         }
 
         if(Utils.Collision(this, game.paddle) && this.dy > 0)
         {
             if(this.main)
-                game.combo = 0;
+                game.ResetCombo();
 
             let hit = (this.x - (game.paddle.x + game.paddle.w / 2)) / (game.paddle.w / 2);
             let angle = hit * GAME_CONFIG.MAX_BOUNCE_ANGLE;
@@ -639,7 +668,7 @@ class Ball extends Entity
             this.dx = this.speed * Math.sin(angle);
             this.dy = -Math.abs(this.speed * Math.cos(angle));
 
-            game.paddle.SetOffset(18);
+            game.paddle.SetOffset(12);
         }
 
         for(let i = game.bricks.length - 1; i >= 0; i--)
@@ -648,27 +677,33 @@ class Ball extends Entity
 
             if(Utils.Collision(this, brick))
             {
-                if(this.main)
-                    game.combo++;
-                    
-                game.score += GAME_CONFIG.SCORE_PER_BRICK * game.combo;
+                game.AddScore(GAME_CONFIG.SCORE_PER_BRICK, this.main);
+
                 brick.OnHit(this);
-
-                if(brick.toDestroy)
-                    game.bricks.splice(i, 1);
-
-                if(!this.noBounce)
-                {
-                    if(this.y + this.d - this.dy <= brick.y
-                        || this.y - this.dy >= brick.y + brick.h)
-                        this.dy = -this.dy;
-                    else
-                        this.dx = -this.dx;
-                }
+                this.Bounce(brick);
 
                 break;
             }
         }
+    }
+
+    Bounce(_brick)
+    {
+        if(this.noBounce)
+            return;
+        
+        let prevX = this.x - this.dx;
+        let prevY = this.y - this.dy;
+
+        let hitFromTop      = prevY + this.d <= _brick.y;
+        let hitFromBottom   = prevY >= _brick.y + _brick.h;
+        let hitFromLeft     = prevX + this.d <= _brick.x;
+        let hitFromRight    = prevX >= _brick.x + _brick.w;
+
+        if(hitFromTop || hitFromBottom)
+            this.dy = -this.dy;
+        else if(hitFromLeft || hitFromRight)
+            this.dx = -this.dx;
     }
 
     Render(_ctx, _dt)
@@ -817,8 +852,14 @@ class BigBallBonus extends Bonus
             let ball = game.balls[i];
             if(ball.main)
             {
+                let oldSize = ball.d;
+
                 ball.d = GAME_CONFIG.BALL_DIAMETER * (_big ? 3 : 1);
                 ball.w = ball.h = ball.d;
+
+                let delta = (oldSize - ball.d) / 2;
+                ball.x += delta;
+                ball.y += delta;
 
                 ball.noBounce = _big;
             }
