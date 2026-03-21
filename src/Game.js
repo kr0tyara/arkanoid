@@ -123,7 +123,7 @@ export default class Game
     Init()
     {
         this.sheet = new Image();
-        this.sheet.src = './sheet.png';
+        this.sheet.src = './img/sheet.png';
 
         this.score = 0;
         this.combo = 0;
