@@ -3,13 +3,6 @@ import Paddle from './entities/Paddle.js';
 import Ball from './entities/Ball.js';
 import Brick from './entities/Brick.js';
 
-import Bonus from './bonuses/Bonus.js';
-import AddHPBonus from './bonuses/AddHPBonus.js';
-import BigPaddleBonus from './bonuses/BigPaddleBonus.js';
-import AddBallBonus from './bonuses/AddBallBonus.js';
-import SlowBallBonus from './bonuses/SlowBallBonus.js';
-import BigBallBonus from './bonuses/BigBallBonus.js';
-
 export const GAME_CONFIG =
 {
     BRICK_WIDTH:    65,
@@ -130,13 +123,6 @@ export default class Game
 
         this.hp = GAME_CONFIG.INITIAL_HP;
         this.gameOver = false;
-
-        Bonus.Register(GAME_CONFIG.BONUS_ADD_BALL, AddBallBonus);
-        Bonus.Register(GAME_CONFIG.BONUS_ADD_HP, AddHPBonus);
-        Bonus.Register(GAME_CONFIG.BONUS_BIG_BALL, BigBallBonus);
-        Bonus.Register(GAME_CONFIG.BONUS_BIG_PADDLE, BigPaddleBonus);
-        Bonus.Register(GAME_CONFIG.BONUS_SLOW_BALL, SlowBallBonus);
-
         this.LoadLevel(0);
     }
 
